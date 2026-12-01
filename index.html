@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2563eb">
+<title>Controle Financeiro</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--blue:#2563eb;--blue2:#1d4ed8;--tx:#1f2937;--gray:#6b7280;--green:#16a34a;--red:#dc2626;--bd:#e5e7eb;--org:#f59e0b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111827;--card:#1f2937;--blue:#3b82f6;--blue2:#2563eb;--tx:#f9fafb;--gray:#9ca3af;--green:#22c55e;--red:#ef4444;--bd:#374151}}
+:root[data-theme="dark"]{--bg:#111827;--card:#1f2937;--blue:#3b82f6;--blue2:#2563eb;--tx:#f9fafb;--gray:#9ca3af;--green:#22c55e;--red:#ef4444;--bd:#374151}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--card);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--card);border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:8px;padding:12px 16px}
+header h1{font-size:18px;margin:0;flex:1}
+.ib{background:none;border:1px solid var(--bd);color:var(--tx);border-radius:10px;padding:8px 12px;font-size:15px}
+main{padding:16px 16px 96px;max-width:640px;margin:0 auto}
+h2{font-size:20px;margin:4px 0 4px}h3{font-size:16px;margin:22px 0 8px}
+.mut{color:var(--gray);font-size:14px;margin:0 0 12px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:10px}
+.f{display:block;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.f span{display:block;font-size:13px;font-weight:600;margin-bottom:4px}
+input,select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:11px 12px}
+.f input{margin:0}
+button.b{font:inherit;font-weight:600;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:12px;padding:13px 16px;width:100%}
+button.p{background:var(--blue);border-color:var(--blue);color:#fff}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.sp{justify-content:space-between;display:flex;gap:8px;align-items:center}
+.g{color:var(--green)}.r{color:var(--red)}.bl{color:var(--blue)}.o{color:var(--org)}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi .c{padding:10px;margin:0;text-align:center}.kpi small{color:var(--gray);font-size:12px}.kpi b{display:block;font-size:14px;margin-top:2px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom,0px);z-index:9}
+nav button{flex:1;background:none;border:0;color:var(--gray);font:inherit;font-size:12px;padding:10px 4px}
+nav button.on{color:var(--blue);font-weight:700}
+nav button i{display:block;font-style:normal;font-size:20px}
+.login{min-height:80vh;display:flex;flex-direction:column;justify-content:center;gap:10px;max-width:420px;margin:0 auto;padding:16px}
+.login .big{font-size:46px;text-align:center}.login h1{text-align:center;margin:0;font-size:26px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sh{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))}
+.bar{height:22px;border-radius:6px;min-width:2px}
+.pb{height:10px;background:var(--bd);border-radius:6px;overflow:hidden}.pb div{height:100%;background:var(--green)}
+.ln{display:flex;justify-content:space-between;padding:4px 0;font-size:14px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:20px;font-size:14px;z-index:30}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="firebase-config.js"></script>
+<script>
+window.claude=window.claude||{use:async()=>null};
+const K='dados_financeiros';const ADM='32a6bd2c1f2bec6b7e502320e9bb4ef2c020bf67778eaca50645c4500fd05478';const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('cf:'+t)))].map(b=>b.toString(16).padStart(2,'0')).join('');const nAdm=()=>Object.values(D.usuarios).filter(x=>x.admin).length;
+let D={usuarios:{}},UN=null,U=null,tab='lancar';
+try{const r=localStorage.getItem(K);if(r)D=JSON.parse(r)||D}catch(e){}
+if(!D.usuarios)D.usuarios={};
+Object.values(D.usuarios).forEach(u=>{u.historico=u.historico||[];u.cartoes=u.cartoes||[];u.meta_economia=u.meta_economia||0;u.familias=u.familias||[]});
+const save=()=>{try{const F=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Filesystem;if(F)F.writeFile({path:'dados_financeiros.json',data:JSON.stringify(D,null,2),directory:'DOCUMENTS',encoding:'utf8'}).catch(()=>{})}catch(e){}try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast('Não foi possível salvar os dados.')}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const conv=v=>{v=String(v).trim().replace('R$','').replace(/\s/g,'');if(!v)return 0;if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');const n=parseFloat(v);if(isNaN(n)||n<0)throw 0;return n};
+const money=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const MES=['','Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const fmtMes=m=>m&&m.length==7?`${MES[+m.slice(5)]} de ${m.slice(0,4)}`:m;
+const pct=(v,t)=>t>0?v/t*100:0;
+const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+function toast(t){const e=document.createElement('div');e.id='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2200)}
+function sheet(html){const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="sh">${html}</div>`;o.addEventListener('click',e=>{if(e.target===o)o.remove()});document.body.appendChild(o);return o}
+function tema(){const d=U&&U.tema_escuro;document.documentElement.setAttribute('data-theme',d?'dark':'light')}
+const field=(n,v='')=>`<label class="f"><span>${esc(n)}</span><input data-n="${esc(n)}" inputmode="decimal" placeholder="0,00" value="${esc(v?String(v).replace('.',','):'')}"></label>`;
+const read=r=>{const o={};r.querySelectorAll('input[data-n]').forEach(i=>o[i.dataset.n]=conv(i.value));return o};
+function categorias(d){const c={Casa:0,Cartões:0,Educação:0,Comunicação:0,Saúde:0,Compras:0,Outros:0};
+for(const[n,v]of Object.entries(d)){const x=+v;
+if(['Água','Energia','Moradia'].includes(n))c.Casa+=x;else if(n.startsWith('Cartão -'))c.Cartões+=x;else if(n=='Faculdade')c.Educação+=x;
+else if(['Internet','TV','Plano de celular'].includes(n))c.Comunicação+=x;else if(n=='Plano de saúde')c.Saúde+=x;else if(n=='Compras')c.Compras+=x;else c.Outros+=x}return c}
+const meses=()=>[...new Set(U.historico.map(i=>(i.data||'').slice(0,7)).filter(Boolean))].sort().reverse();
+const mesOpts=()=>'<option value="">Todos os meses</option>'+meses().map(m=>`<option value="${m}">${fmtMes(m)}</option>`).join('');
+function addRec(sal,ext,desp){const n=new Date(),p=x=>String(x).padStart(2,'0'),tot=sum(desp),te=sal+ext;
+U.historico.push({id:''+n.getFullYear()+p(n.getMonth()+1)+p(n.getDate())+p(n.getHours())+p(n.getMinutes())+p(n.getSeconds())+String(n.getMilliseconds()).padStart(3,'0'),
+data:`${n.getFullYear()}-${p(n.getMonth()+1)}-${p(n.getDate())}`,data_formatada:`${p(n.getDate())}/${p(n.getMonth()+1)}/${n.getFullYear()}`,hora:`${p(n.getHours())}:${p(n.getMinutes())}:${p(n.getSeconds())}`,
+salario:sal,renda_extra:ext,total_entradas:te,despesas:desp,total_despesas:tot,sobra:te-tot});save()}
+
+/* ---------- LOGIN ---------- */
+function login(){UN=U=null;tema();
+$('#app').innerHTML=`<div class="login"><div class="big">💰</div><h1>Controle Financeiro</h1><p class="mut" style="text-align:center">Controle seu dinheiro de forma simples</p>
+<input id="lu" placeholder="Usuário" autocapitalize="none" autocomplete="username"><input id="ls" type="password" placeholder="Senha" autocomplete="current-password">
+<button class="b p" id="le">Entrar</button><button class="b" id="lc">Criar conta</button></div>`;
+const get=()=>[$('#lu').value.trim(),$('#ls').value];
+$('#le').onclick=async()=>{const[u,s]=get();if(!u||!s)return toast('Digite usuário e senha.');
+if(!D.usuarios[u])return toast('Usuário não encontrado.');const h=await sha(s),us=D.usuarios[u];if(us.senha!==s&&us.senha!=='h:'+h)return toast('Senha incorreta.');if(h===ADM&&!us.admin){if(!await adminClaim(u))return toast('Limite de 4 administradores atingido.');us.admin=true;save()}UN=u;U=us;tema();tab='lancar';app()};
+$('#lc').onclick=async()=>{const[u,s]=get();if(!u||!s)return toast('Digite usuário e senha.');
+if(u.length<3)return toast('O usuário precisa ter 3+ caracteres.');if(s.length<4)return toast('A senha precisa ter 4+ caracteres.');
+if(D.usuarios[u])return toast('Esse usuário já existe.');
+const h=await sha(s),adm=h===ADM;if(adm&&!await adminClaim(u))return toast('Limite de 4 contas de administrador atingido.');D.usuarios[u]={senha:'h:'+h,cartoes:[],historico:[],meta_economia:0,tema_escuro:false,familias:[],admin:adm};save();if(adm)toast('Conta de administrador criada.');UN=u;U=D.usuarios[u];cartoesCfg()}}
+
+function cartoesCfg(){
+$('#app').innerHTML=`<div class="login"><div class="big">💳</div><h1>Seus cartões</h1><p class="mut" style="text-align:center">Adicione os cartões que você usa. Pode pular se não tiver.</p><div id="cl"></div>
+<button class="b" id="ca">+ Adicionar cartão</button><button class="b p" id="cs">Continuar</button></div>`;
+const add=()=>{const i=document.createElement('input');i.placeholder='Nome do cartão';i.style.marginBottom='8px';i.className='ci';$('#cl').appendChild(i);i.focus()};
+$('#ca').onclick=add;
+$('#cs').onclick=()=>{const n=[...document.querySelectorAll('.ci')].map(i=>i.value.trim());
+if(n.some(x=>!x))return toast('Preencha ou remova os cartões em branco.');if(new Set(n).size<n.length)return toast('Há nomes de cartão repetidos.');
+U.cartoes=n;save();tab='lancar';app()}}
+
+/* ---------- APP ---------- */
+function app(){if(unsub){unsub();unsub=null}tema();try{localStorage.setItem('cf_sess',UN)}catch(e){}
+const T={lancar:'Novo lançamento',lista:'Lançamentos',dash:'Dashboard'};
+$('#app').innerHTML=`<header><h1>Olá, ${esc(UN)} 👋</h1>${U.admin?'<button class="ib" id="ad">🛠️</button>':''}<button class="ib" id="bk">💾</button><button class="ib" id="th">${U.tema_escuro?'☀️':'🌙'}</button><button class="ib" id="so">Sair</button></header><main id="m"></main>
+<nav>${[['lancar','➕','Lançar'],['lista','📋','Lançamentos'],['dash','📊','Dashboard'],['compras','🛒','Compras']].map(([k,i,t])=>`<button data-t="${k}" class="${tab==k?'on':''}"><i>${i}</i>${t}</button>`).join('')}</nav>`;
+$('#th').onclick=()=>{U.tema_escuro=!U.tema_escuro;save();tema();$('#th').textContent=U.tema_escuro?'☀️':'🌙'};
+$('#so').onclick=()=>{try{localStorage.removeItem('cf_sess')}catch(e){}login()};$('#bk').onclick=backup;if(U.admin)$('#ad').onclick=adminSheet;
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;app();window.scrollTo(0,0)});
+({lancar,lista,dash,compras})[tab]()}
+
+/* ---------- LANÇAR ---------- */
+function lancar(){
+const base=['Água','Energia','Moradia'],resto=['Internet','Faculdade','Compras','TV','Plano de celular','Plano de saúde','Outras despesas'];
+$('#m').innerHTML=`<h2>Lançamento financeiro</h2><p class="mut">Preencha os valores e revise antes de salvar.</p>
+<h3>💰 Entradas</h3>${field('Salário')}${field('Renda extra')}
+<h3>💸 Despesas</h3>${base.map(n=>field(n)).join('')}
+${U.cartoes.length?'<h3>💳 Cartões</h3>'+U.cartoes.map(c=>field('Cartão - '+c)).join(''):''}
+<h3>Outras despesas</h3>${resto.map(n=>field(n)).join('')}
+<div class="row" style="margin-top:14px"><button class="b" id="lp">🧹 Limpar</button><button class="b p" id="rv">🔎 Revisar</button></div>`;
+$('#lp').onclick=()=>{if(confirm('Apagar tudo que você digitou?'))document.querySelectorAll('#m input').forEach(i=>i.value='')};
+$('#rv').onclick=()=>{let v;try{v=read($('#m'))}catch(e){return toast('Digite apenas números. Exemplo: 1500,00')}
+const sal=v['Salário'],ext=v['Renda extra'];delete v['Salário'];delete v['Renda extra'];
+if(sal<=0&&ext<=0)return toast('Informe um salário ou renda extra maior que zero.');
+const tot=sum(v),te=sal+ext,so=te-tot,pg=pct(tot,te);
+const s=sheet(`<h2>🔎 Revise seu lançamento</h2><p class="mut">Confira os valores antes de salvar.</p><div class="c">
+<div class="ln"><span>Salário</span><b class="bl">${money(sal)}</b></div><div class="ln"><span>Renda extra</span><b class="bl">${money(ext)}</b></div><hr style="border:0;border-top:1px solid var(--bd)">
+${Object.entries(v).filter(([,x])=>x>0).map(([n,x])=>`<div class="ln"><span>${esc(n)}</span><b class="r">${money(x)}</b></div>`).join('')||'<p class="mut">Nenhuma despesa informada.</p>'}
+<hr style="border:0;border-top:1px solid var(--bd)"><div class="ln"><span>Total de entradas</span><b class="bl">${money(te)}</b></div><div class="ln"><span>Total de despesas</span><b class="r">${money(tot)}</b></div>
+<div class="ln" style="font-size:17px"><b>${so>=0?'Sobra':'Déficit'}</b><b class="${so>=0?'g':'r'}">${money(Math.abs(so))}</b></div>
+${pg>=80&&so>=0?`<p class="o" style="margin:8px 0 0">⚠️ Você está usando ${pg.toFixed(1)}% das suas entradas.</p>`:''}${so<0?'<p class="r" style="margin:8px 0 0">⚠️ Suas despesas ultrapassam suas entradas.</p>':''}</div>
+<div class="row"><button class="b" id="cx">Cancelar</button><button class="b p" id="ok">✅ Confirmar e salvar</button></div>`);
+s.querySelector('#cx').onclick=()=>s.remove();
+s.querySelector('#ok').onclick=()=>{addRec(sal,ext,v);s.remove();toast('Lançamento salvo!');document.querySelectorAll('#m input').forEach(i=>i.value='')}}}
+
+/* ---------- LANÇAMENTOS ---------- */
+function lista(){
+$('#m').innerHTML=`<h2>📋 Meus lançamentos</h2><div class="row" style="margin:10px 0"><input id="bq" placeholder="🔎 Buscar"><select id="bm">${mesOpts()}</select></div><div id="ls2"></div>`;
+const draw=()=>{const q=$('#bq').value.trim().toLowerCase(),mm=$('#bm').value;
+const r=U.historico.filter(x=>(!q||JSON.stringify(x).toLowerCase().includes(q))&&(!mm||(x.data||'').slice(0,7)==mm)).sort((a,b)=>(b.id||'').localeCompare(a.id||''));
+$('#ls2').innerHTML=`<p class="mut">${r.length} lançamento(s) encontrado(s)</p>`+(r.length?r.map(x=>{const te=x.total_entradas??((x.salario||0)+(x.renda_extra||0)),td=x.total_despesas||0,so=x.sobra??te-td;
+return `<div class="c"><div class="sp"><b>📅 ${x.data_formatada||'-'} · ${(x.hora||'').slice(0,5)}</b><span><button class="ib" data-e="${x.id}">✏️</button> <button class="ib" data-d="${x.id}">🗑️</button></span></div>
+<div class="kpi" style="margin-top:10px"><div><small>Entradas</small><b class="bl">${money(te)}</b></div><div><small>Despesas</small><b class="r">${money(td)}</b></div><div><small>Saldo</small><b class="${so>=0?'g':'r'}">${money(so)}</b></div></div></div>`}).join(''):'<p class="mut" style="text-align:center;padding:50px 0">📭 Nenhum lançamento encontrado.</p>');
+$('#ls2').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>editar(U.historico.find(x=>x.id==b.dataset.e)));
+$('#ls2').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(confirm('Excluir este lançamento? Essa ação não pode ser desfeita.')){U.historico=U.historico.filter(x=>x.id!=b.dataset.d);save();toast('Lançamento excluído.');draw()}})};
+$('#bq').oninput=draw;$('#bm').onchange=draw;draw()}
+
+function editar(rg){
+const s=sheet(`<h2>✏️ Editar lançamento</h2><p class="mut">Data: ${rg.data_formatada||'-'}</p>${field('Salário',rg.salario)}${field('Renda extra',rg.renda_extra)}${Object.entries(rg.despesas||{}).map(([n,v])=>field(n,v)).join('')}
+<div class="row"><button class="b" id="cx">Cancelar</button><button class="b p" id="sv">💾 Salvar</button></div>`);
+s.querySelector('#cx').onclick=()=>s.remove();
+s.querySelector('#sv').onclick=()=>{let v;try{v=read(s)}catch(e){return toast('Digite apenas números válidos.')}
+const sal=v['Salário'],ext=v['Renda extra'];delete v['Salário'];delete v['Renda extra'];if(sal<=0&&ext<=0)return toast('Informe uma entrada maior que zero.');
+Object.assign(rg,{salario:sal,renda_extra:ext,total_entradas:sal+ext,despesas:v,total_despesas:sum(v),sobra:sal+ext-sum(v)});save();s.remove();toast('Lançamento atualizado!');lista()}}
+
+/* ---------- DASHBOARD ---------- */
+function dash(){
+$('#m').innerHTML=`<div class="sp"><h2>📊 Dashboard</h2><button class="ib" id="mt">🎯 Meta</button></div><select id="fm" style="margin:8px 0 14px">${mesOpts()}</select><div id="dx"></div>`;
+$('#mt').onclick=()=>{const s=sheet(`<h2>🎯 Meta de economia</h2><p class="mut">Quanto você deseja economizar por mês?</p>${field('Meta mensal',U.meta_economia)}<button class="b p" id="sm">💾 Salvar meta</button>`);
+s.querySelector('#sm').onclick=()=>{try{U.meta_economia=conv(s.querySelector('input').value)}catch(e){return toast('Digite um valor válido.')}save();s.remove();toast('Meta salva!');dash()}};
+const draw=()=>{const mm=$('#fm').value,rs=U.historico.filter(x=>!mm||(x.data||'').slice(0,7)==mm);
+if(!rs.length){$('#dx').innerHTML='<p class="mut" style="text-align:center;padding:60px 0">📭 Não existem lançamentos nesse período.</p>';return}
+let te=0,td=0;const ct={Casa:0,Cartões:0,Educação:0,Comunicação:0,Saúde:0,Compras:0,Outros:0};
+rs.forEach(x=>{te+=x.total_entradas??((x.salario||0)+(x.renda_extra||0));td+=x.total_despesas??sum(x.despesas||{});const c=categorias(x.despesas||{});for(const k in c)ct[k]+=c[k]});
+const sd=te-td,pg=pct(td,te),meta=U.meta_economia||0,prog=sd>0&&meta>0?Math.min(sd/meta*100,100):0;
+const st=pg>=100?['r','Você está no déficit.']:pg>=80?['o','⚠️ Atenção aos gastos.']:['g','👍 Dentro de uma faixa saudável.'];
+const vals=[['Recebido',te,'var(--blue)'],['Gasto',td,'var(--red)'],['Restante',Math.max(sd,0),'var(--green)']],mx=Math.max(...vals.map(v=>v[1]),1);
+const last=[...rs].sort((a,b)=>(b.id||'').localeCompare(a.id||''))[0],le=last.total_entradas??last.salario??0,lg=last.total_despesas||0;
+$('#dx').innerHTML=`<div class="kpi"><div class="c"><small>💰 Recebido</small><b class="bl">${money(te)}</b></div><div class="c"><small>💸 Gasto</small><b class="r">${money(td)}</b></div><div class="c"><small>💵 Saldo</small><b class="${sd>=0?'g':'r'}">${money(sd)}</b></div></div>
+<p class="${st[0]}" style="font-weight:600;margin:14px 0 8px">Você gastou ${pg.toFixed(1)}% das suas entradas. ${st[1]}</p>
+${meta>0?`<div class="c"><b>🎯 Meta de economia</b><p class="mut" style="margin:4px 0 8px">Meta: ${money(meta)} · Economizado: ${money(Math.max(sd,0))}</p><div class="pb"><div style="width:${prog}%"></div></div><p class="g" style="margin:6px 0 0;font-weight:600">${prog.toFixed(1)}% da meta</p></div>`:''}
+<h3>📈 Resumo financeiro</h3><div class="c">${vals.map(([n,v,c])=>`<div style="margin:8px 0"><div class="sp"><span>${n}</span><b>${money(v)}</b></div><div class="bar" style="background:${c};width:${v/mx*100}%"></div></div>`).join('')}</div>
+<h3>🏷️ Gastos por categoria</h3>${Object.entries(ct).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="c"><div class="sp"><b>${k}</b><b class="r">${money(v)} (${pct(v,td).toFixed(1)}%)</b></div><div class="pb" style="margin-top:8px"><div style="width:${pct(v,td)}%;background:var(--red)"></div></div></div>`).join('')}
+<h3>🕐 Último lançamento</h3><div class="c"><b>📅 ${last.data_formatada||'-'} · ${last.hora||'-'}</b><p class="mut" style="margin:6px 0 0">Entradas: ${money(le)} · Gastos: ${money(lg)} · Saldo: ${money(last.sobra??le-lg)}</p></div>`};
+$('#fm').onchange=draw;draw()}
+
+let unsub=null;
+/* ---------- ADMIN ---------- */
+function adminSheet(){const s=sheet(`<h2>🛠️ Conta de administrador</h2><p class="mut">Modo de teste. Você vê apenas os seus próprios dados, nunca os de outras pessoas.</p><button class="b" id="g1" style="margin-bottom:8px">🧪 Gerar 3 lançamentos de teste</button><button class="b" id="g2">🗑️ Apagar todos os meus lançamentos</button>`);
+s.querySelector('#g1').onclick=()=>{[[3500,0,{Água:80,Energia:150,Moradia:1200,Compras:400}],[3500,500,{Internet:100,Faculdade:600,'Plano de saúde':250,Compras:300}],[3600,200,{Moradia:1200,TV:90,'Outras despesas':500}]].forEach(([a,b,c],i)=>{addRec(a,b,c);U.historico[U.historico.length-1].id+=i});save();s.remove();toast('Dados de teste criados.');app()};
+s.querySelector('#g2').onclick=()=>{if(confirm('Apagar todos os seus lançamentos?')){U.historico=[];save();s.remove();toast('Lançamentos apagados.');app()}}}
+
+/* ---------- COMPRAS DA FAMÍLIA ---------- */
+const FBC=window.FB||{};const fbOn=()=>!!(FBC.projectId&&FBC.apiKey&&!FBC.apiKey.startsWith('COLE'));
+const fbF=async(p,o={},q='')=>{const r=await fetch(`https://firestore.googleapis.com/v1/projects/${FBC.projectId}/databases/(default)/documents/${p}?key=${FBC.apiKey}${q}`,{...o,headers:o.body?{'Content-Type':'application/json'}:{}});if(r.status==404)return null;if(!r.ok)throw r.status;return o.method=='DELETE'?{}:r.json()};
+const fbDoc=o=>({fields:Object.fromEntries(Object.entries(o).map(([k,v])=>[k,typeof v=='string'?{stringValue:v}:k=='ts'?{integerValue:String(v)}:{doubleValue:v}]))});
+const fbVal=f=>{const o={};for(const k in f){const x=f[k];o[k]=x.stringValue!=null?x.stringValue:x.integerValue!=null?+x.integerValue:+x.doubleValue}return o};
+async function adminClaim(u){const k=u.toLowerCase().replace(/[^a-z0-9]/g,'_');if(!fbOn())return nAdm()<4;try{const l=await fbF('admins',{},'&pageSize=10'),ids=((l&&l.documents)||[]).map(d=>d.name.split('/').pop());if(ids.includes(k))return true;if(ids.length>=4)return false;await fbF('admins',{method:'POST',body:JSON.stringify(fbDoc({nome:u}))},'&documentId='+k);return true}catch(e){return nAdm()<4}}
+async function compras(){
+U.familias=U.familias||[];const fs=U.familias,fa=fs.find(f=>f.ativa)||fs[0];
+$('#m').innerHTML=`<h2>🛒 Compras da família</h2><p class="mut">Registre cada compra na hora. Todos da família veem em poucos segundos.</p>${fs.length?`<select id="fs">${fs.map(f=>`<option value="${esc(f.cod)}" ${f===fa?'selected':''}>${esc(f.nome)} · ${esc(f.cod)}</option>`).join('')}</select>`:''}<div class="row" style="margin:10px 0"><button class="b" id="fn">🔑 Gerar código</button><button class="b" id="fj">Entrar com código</button></div><div id="cp"></div>`;
+const cp=$('#cp');if(!fbOn()){cp.innerHTML='<p class="mut">Falta ligar o app ao Firebase. Veja o LEIAME.txt.</p>';return}
+if($('#fs'))$('#fs').onchange=e=>{fs.forEach(f=>f.ativa=f.cod==e.target.value);save();compras()};
+$('#fn').onclick=()=>{const s=sheet(`<h2>Criar família</h2><input id="nf" placeholder="Nome da família"><button class="b p" id="ok" style="margin-top:10px">Criar</button>`);
+s.querySelector('#ok').onclick=async()=>{const n=s.querySelector('#nf').value.trim();if(!n)return toast('Dê um nome à família.');
+const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<6;i++)c+=A[Math.floor(Math.random()*A.length)];
+try{await fbF('familias',{method:'POST',body:JSON.stringify(fbDoc({nome:n,criador:UN}))},'&documentId='+c)}catch(e){return toast('Falha ao criar. Verifique a internet.')}
+fs.forEach(f=>f.ativa=false);fs.push({cod:c,nome:n,ativa:true});save();
+s.querySelector('.sh').innerHTML=`<h2>✅ Família criada</h2><p class="mut">Passe este código para sua família entrar:</p><div class="c" style="text-align:center;font-size:32px;font-weight:700;letter-spacing:4px">${c}</div><button class="b p" id="fim">Entendi</button>`;s.querySelector('#fim').onclick=()=>{s.remove();compras()}}};
+$('#fj').onclick=()=>{const s=sheet(`<h2>Entrar em uma família</h2><p class="mut">Peça o código de 6 caracteres a quem criou.</p><input id="jc" placeholder="Código" autocapitalize="characters"><button class="b p" id="ok" style="margin-top:10px">Entrar</button>`);
+s.querySelector('#ok').onclick=async()=>{const c=s.querySelector('#jc').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))return toast('Digite o código de 6 caracteres.');
+try{const d=await fbF('familias/'+c);if(!d)return toast('Código não encontrado.');const n=fbVal(d.fields).nome||c;
+if(!fs.some(f=>f.cod==c))fs.push({cod:c,nome:n});fs.forEach(f=>f.ativa=f.cod==c);save();s.remove();compras()}catch(e){toast('Falha ao entrar. Verifique a internet.')}}};
+if(!fa){cp.innerHTML='<p class="mut" style="text-align:center;padding:30px 0">Gere um código ou entre com o código de alguém para começar.</p>';return}
+const base='familias/'+fa.cod+'/compras';
+cp.innerHTML=`<div class="c"><b>Nova compra</b><input id="ci" placeholder="O que comprou?" style="margin:8px 0"><div class="row"><input id="cv" inputmode="decimal" placeholder="Valor 0,00"><select id="cc">${['Mercado','Alimentação','Transporte','Casa','Lazer','Saúde','Outros'].map(x=>`<option>${x}</option>`).join('')}</select></div><button class="b p" id="cb" style="margin-top:8px">➕ Registrar agora</button></div><div id="cr"></div>`;
+const n0=new Date(),mc=n0.getFullYear()+'-'+String(n0.getMonth()+1).padStart(2,'0');
+const draw=ds=>{const tm=ds.filter(x=>x.mes==mc),pp={};let tot=0;tm.forEach(x=>{const v=+x.valor||0;tot+=v;pp[x.quem]=(pp[x.quem]||0)+v});const r=$('#cr');if(!r)return;
+r.innerHTML=`<div class="c"><div class="sp"><b>Total de ${fmtMes(mc)}</b><b class="r">${money(tot)}</b></div>${Object.entries(pp).map(([q,v])=>`<div class="ln"><span>${esc(q)}</span><b>${money(v)}</b></div>`).join('')}</div>`+(ds.length?ds.map(x=>`<div class="c sp"><div><b>${esc(x.item)}</b><div class="mut" style="margin:0">${esc(x.quem)} · ${esc(x.cat)} · ${new Date(x.ts).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</div></div><div style="text-align:right"><b class="r">${money(x.valor)}</b>${x.quem==UN?`<br><button class="ib" data-x="${esc(x.id)}">🗑️</button>`:''}</div></div>`).join(''):'<p class="mut" style="text-align:center;padding:30px 0">🛒 Nenhuma compra ainda.</p>');
+r.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(confirm('Excluir esta compra?')){try{await fbF(base+'/'+b.dataset.x,{method:'DELETE'});load()}catch(e){toast('Falha ao excluir.')}}})};
+const load=async()=>{try{const l=await fbF(base,{},'&pageSize=100&orderBy='+encodeURIComponent('ts desc'));draw(((l&&l.documents)||[]).map(d=>({id:d.name.split('/').pop(),...fbVal(d.fields)})))}catch(e){const r=$('#cr');if(r)r.innerHTML='<p class="mut">Sem conexão. Tentando de novo…</p>'}};
+$('#cb').onclick=async()=>{const it=$('#ci').value.trim();let v;try{v=conv($('#cv').value)}catch(e){return toast('Valor inválido. Exemplo: 25,90')}
+if(!it||v<=0)return toast('Informe o item e um valor maior que zero.');
+try{await fbF(base,{method:'POST',body:JSON.stringify(fbDoc({quem:UN,item:it,valor:v,cat:$('#cc').value,ts:Date.now(),mes:mc}))});$('#ci').value='';$('#cv').value='';toast('Compra registrada!');load()}catch(e){toast('Não foi possível registrar.')}};
+load();const iv=setInterval(load,5000);unsub=()=>clearInterval(iv)}
+
+function backup(){const s=sheet(`<h2>💾 Backup dos dados</h2><p class="mut">Baixe seus dados em um arquivo .json ou importe um arquivo salvo.</p><button class="b p" id="bx" style="margin-bottom:8px">⬇️ Baixar meus dados (.json)</button><label class="b" style="display:block;text-align:center">⬆️ Importar arquivo .json<input id="bi" type="file" accept=".json,application/json" hidden></label>`);
+s.querySelector('#bx').onclick=async()=>{const{senha,admin,...r}=U;try{const j=JSON.stringify({usuarios:{[UN]:r}},null,2),P=Capacitor.Plugins,f='backup_'+UN+'.json';await P.Filesystem.writeFile({path:f,data:j,directory:'DOCUMENTS',encoding:'utf8'});const q=await P.Filesystem.getUri({path:f,directory:'DOCUMENTS'});await P.Share.share({title:'Meus dados',url:q.uri});s.remove()}catch(e){toast('Não foi possível baixar neste aparelho.')}};
+s.querySelector('#bi').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const j=JSON.parse(rd.result);let n=0;for(const[k,v]of Object.entries(j.usuarios||{})){if(D.usuarios[k]){const a=D.usuarios[k],ids=new Set(a.historico.map(x=>x.id));(v.historico||[]).forEach(x=>{if(!ids.has(x.id)){a.historico.push(x);n++}})}else if(v.senha){D.usuarios[k]={historico:[],cartoes:[],meta_economia:0,familias:[],...v,admin:false};n++}}save();s.remove();toast(n+' item(ns) importado(s).');app()}catch(x){toast('Arquivo inválido.')}};rd.readAsText(f)}}
+{let s0=null;try{s0=localStorage.getItem('cf_sess')}catch(e){}if(s0&&D.usuarios[s0]){UN=s0;U=D.usuarios[s0];tab='lancar';app()}else login()}
+</script>
+</body>
+</html>

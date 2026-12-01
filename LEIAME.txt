@@ -1,0 +1,40 @@
+CONTROLE FINANCEIRO - PROJETO DO APLICATIVO ANDROID
+
+Precisa uma vez, em um computador: Node.js (nodejs.org) e Android Studio (developer.android.com/studio).
+
+1) Abra o terminal nesta pasta e rode:
+   npm install
+   npx cap add android
+   npx cap sync
+   npx cap open android
+2) No Android Studio: Build > Build Bundle(s) / APK(s) > Build APK(s).
+3) O arquivo app-debug.apk gerado e o aplicativo. Envie-o por WhatsApp/pen drive e a pessoa instala (precisa permitir "instalar de fontes desconhecidas").
+
+Dados: ficam no celular, no arquivo dados_financeiros.json (pasta Documentos) e dentro do app.
+iPhone: exige um Mac com Xcode (npx cap add ios).
+
+ALTERNATIVA 100% GRATIS SEM INSTALAR NADA (GitHub):
+1) Crie conta gratis em github.com e um repositorio novo (publico = builds gratis ilimitados).
+2) Envie TODOS os arquivos desta pasta (inclusive a pasta .github e a pasta www).
+3) Aba Actions > "Gerar APK" > Run workflow. Espere uns 5 minutos.
+4) Abra a execucao concluida e baixe "controle-financeiro-apk" (o APK vem dentro de um zip).
+
+LIGAR A FAMILIA E O LIMITE DE 4 ADMINS (Firebase, gratis):
+1) Entre em console.firebase.google.com > Adicionar projeto (qualquer nome; pode desligar o Analytics).
+2) Menu Build > Firestore Database > Criar banco de dados > modo producao.
+3) Aba Regras: apague tudo, cole o texto abaixo e clique em Publicar:
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /familias/{f} {
+      allow read, create: if true;
+      match /compras/{c} { allow read, create, delete: if true; }
+    }
+    match /admins/{a} { allow read, create: if true; }
+  }
+}
+
+4) Engrenagem > Configuracoes do projeto > Seus apps > icone </> (Web) > registrar. Copie apiKey e projectId.
+5) Abra www/firebase-config.js e troque COLE_AQUI pelos dois valores.
+Atencao: quem tiver essas chaves consegue ler as compras de qualquer codigo de familia. Use so para a familia.
