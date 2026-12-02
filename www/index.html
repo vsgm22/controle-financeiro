@@ -54,7 +54,7 @@ const K='dados_financeiros';const ADM='32a6bd2c1f2bec6b7e502320e9bb4ef2c020bf677
 let D={usuarios:{}},UN=null,U=null,tab='lancar';
 try{const r=localStorage.getItem(K);if(r)D=JSON.parse(r)||D}catch(e){}
 if(!D.usuarios)D.usuarios={};
-Object.values(D.usuarios).forEach(u=>{u.historico=u.historico||[];u.cartoes=u.cartoes||[];u.meta_economia=u.meta_economia||0;u.familias=u.familias||[]});
+Object.values(D.usuarios).forEach(u=>{u.historico=u.historico||[];u.cartoes=u.cartoes||[];u.meta_economia=u.meta_economia||0;u.familias=u.familias||[];u.despesas=u.despesas||u.cartoes.map(c=>'Cartão - '+c)});
 const save=()=>{try{const F=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Filesystem;if(F)F.writeFile({path:'dados_financeiros.json',data:JSON.stringify(D,null,2),directory:'DOCUMENTS',encoding:'utf8'}).catch(()=>{})}catch(e){}try{localStorage.setItem(K,JSON.stringify(D))}catch(e){toast('Não foi possível salvar os dados.')}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -75,7 +75,7 @@ if(['Água','Energia','Moradia'].includes(n))c.Casa+=x;else if(n.startsWith('Car
 else if(['Internet','TV','Plano de celular'].includes(n))c.Comunicação+=x;else if(n=='Plano de saúde')c.Saúde+=x;else if(n=='Compras')c.Compras+=x;else c.Outros+=x}return c}
 const meses=()=>[...new Set(U.historico.map(i=>(i.data||'').slice(0,7)).filter(Boolean))].sort().reverse();
 const mesOpts=()=>'<option value="">Todos os meses</option>'+meses().map(m=>`<option value="${m}">${fmtMes(m)}</option>`).join('');
-function addRec(sal,ext,desp){const n=new Date(),p=x=>String(x).padStart(2,'0'),tot=sum(desp),te=sal+ext;
+function addRec(sal,ext,desp,dt){const n=dt||new Date(),p=x=>String(x).padStart(2,'0'),tot=sum(desp),te=sal+ext;
 U.historico.push({id:''+n.getFullYear()+p(n.getMonth()+1)+p(n.getDate())+p(n.getHours())+p(n.getMinutes())+p(n.getSeconds())+String(n.getMilliseconds()).padStart(3,'0'),
 data:`${n.getFullYear()}-${p(n.getMonth()+1)}-${p(n.getDate())}`,data_formatada:`${p(n.getDate())}/${p(n.getMonth()+1)}/${n.getFullYear()}`,hora:`${p(n.getHours())}:${p(n.getMinutes())}:${p(n.getSeconds())}`,
 salario:sal,renda_extra:ext,total_entradas:te,despesas:desp,total_despesas:tot,sobra:te-tot});save()}
@@ -91,22 +91,23 @@ if(!D.usuarios[u])return toast('Usuário não encontrado.');const h=await sha(s)
 $('#lc').onclick=async()=>{const[u,s]=get();if(!u||!s)return toast('Digite usuário e senha.');
 if(u.length<3)return toast('O usuário precisa ter 3+ caracteres.');if(s.length<4)return toast('A senha precisa ter 4+ caracteres.');
 if(D.usuarios[u])return toast('Esse usuário já existe.');
-const h=await sha(s),adm=h===ADM;if(adm&&!await adminClaim(u))return toast('Limite de 4 contas de administrador atingido.');D.usuarios[u]={senha:'h:'+h,cartoes:[],historico:[],meta_economia:0,tema_escuro:false,familias:[],admin:adm};save();if(adm)toast('Conta de administrador criada.');UN=u;U=D.usuarios[u];cartoesCfg()}}
+const h=await sha(s),adm=h===ADM;if(adm&&!await adminClaim(u))return toast('Limite de 4 contas de administrador atingido.');D.usuarios[u]={senha:'h:'+h,cartoes:[],despesas:[],historico:[],meta_economia:0,tema_escuro:false,familias:[],admin:adm};save();if(adm)toast('Conta de administrador criada.');UN=u;U=D.usuarios[u];despesasCfg()}}
 
-function cartoesCfg(){
-$('#app').innerHTML=`<div class="login"><div class="big">💳</div><h1>Seus cartões</h1><p class="mut" style="text-align:center">Adicione os cartões que você usa. Pode pular se não tiver.</p><div id="cl"></div>
-<button class="b" id="ca">+ Adicionar cartão</button><button class="b p" id="cs">Continuar</button></div>`;
-const add=()=>{const i=document.createElement('input');i.placeholder='Nome do cartão';i.style.marginBottom='8px';i.className='ci';$('#cl').appendChild(i);i.focus()};
+const nomeOk=l=>{const k=l.map(x=>x.toLowerCase());if(k.includes('salário')||k.includes('renda extra'))return 'Use outro nome: "Salário" e "Renda extra" já existem.';if(new Set(k).size<k.length)return 'Há nomes de despesa repetidos.';return ''};
+function despesasCfg(){
+$('#app').innerHTML=`<div class="login"><div class="big">💸</div><h1>Suas despesas</h1><p class="mut" style="text-align:center">Adicione as despesas que você tem (ex.: Água, Aluguel, Cartão). Pode pular e adicionar depois.</p><div id="cl"></div>
+<button class="b" id="ca">+ Adicionar despesa</button><button class="b p" id="cs">Continuar</button></div>`;
+const add=()=>{const i=document.createElement('input');i.placeholder='Nome da despesa';i.style.marginBottom='8px';i.className='ci';$('#cl').appendChild(i);i.focus()};
 $('#ca').onclick=add;
 $('#cs').onclick=()=>{const n=[...document.querySelectorAll('.ci')].map(i=>i.value.trim());
-if(n.some(x=>!x))return toast('Preencha ou remova os cartões em branco.');if(new Set(n).size<n.length)return toast('Há nomes de cartão repetidos.');
-U.cartoes=n;save();tab='lancar';app()}}
+if(n.some(x=>!x))return toast('Preencha ou remova as despesas em branco.');const e=nomeOk(n);if(e)return toast(e);
+U.despesas=n;save();tab='lancar';app()}}
 
 /* ---------- APP ---------- */
 function app(){if(unsub){unsub();unsub=null}tema();try{localStorage.setItem('cf_sess',UN)}catch(e){}startBeat();
 const T={lancar:'Novo lançamento',lista:'Lançamentos',dash:'Dashboard'};
 $('#app').innerHTML=`<header><h1>Olá, ${esc(UN)} 👋</h1>${U.admin?'<button class="ib" id="ad">🛠️</button>':''}<button class="ib" id="bk">💾</button><button class="ib" id="th">${U.tema_escuro?'☀️':'🌙'}</button><button class="ib" id="so">Sair</button></header><main id="m"></main>
-<nav>${[['lancar','➕','Lançar'],['lista','📋','Lançamentos'],['dash','📊','Dashboard'],['compras','🛒','Compras']].map(([k,i,t])=>`<button data-t="${k}" class="${tab==k?'on':''}"><i>${i}</i>${t}</button>`).join('')}</nav>`;
+<nav>${[['lancar','➕','Lançar'],['lista','📋','Lançamentos'],['dash','📊','Gastos'],['compras','🛒','Compras']].map(([k,i,t])=>`<button data-t="${k}" class="${tab==k?'on':''}"><i>${i}</i>${t}</button>`).join('')}</nav>`;
 $('#th').onclick=()=>{U.tema_escuro=!U.tema_escuro;save();tema();$('#th').textContent=U.tema_escuro?'☀️':'🌙'};
 $('#so').onclick=()=>{stopBeat();try{localStorage.removeItem('cf_sess')}catch(e){}login()};$('#bk').onclick=backup;if(U.admin)$('#ad').onclick=adminSheet;
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;app();window.scrollTo(0,0)});
@@ -114,13 +115,17 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.
 
 /* ---------- LANÇAR ---------- */
 function lancar(){
-const base=['Água','Energia','Moradia'],resto=['Internet','Faculdade','Compras','TV','Plano de celular','Plano de saúde','Outras despesas'];
+U.despesas=U.despesas||[];
 $('#m').innerHTML=`<h2>Lançamento financeiro</h2><p class="mut">Preencha os valores e revise antes de salvar.</p>
 <h3>💰 Entradas</h3>${field('Salário')}${field('Renda extra')}
-<h3>💸 Despesas</h3>${base.map(n=>field(n)).join('')}
-${U.cartoes.length?'<h3>💳 Cartões</h3>'+U.cartoes.map(c=>field('Cartão - '+c)).join(''):''}
-<h3>Outras despesas</h3>${resto.map(n=>field(n)).join('')}
+<h3>💸 Despesas</h3><div id="dsp">${U.despesas.map(n=>field(n)).join('')}</div>
+<p class="mut" id="sd" ${U.despesas.length?'hidden':''}>Você ainda não adicionou despesas. Toque em "Nova despesa".</p>
+<button class="b" id="nd">➕ Nova despesa</button>
 <div class="row" style="margin-top:14px"><button class="b" id="lp">🧹 Limpar</button><button class="b p" id="rv">🔎 Revisar</button></div>`;
+$('#nd').onclick=()=>{const s=sheet(`<h2>➕ Nova despesa</h2><input id="nn" placeholder="Nome da despesa"><button class="b p" id="ok" style="margin:10px 0">Adicionar</button>${U.despesas.length?'<h3>Suas despesas</h3>'+U.despesas.map(n=>`<div class="ln"><span>${esc(n)}</span><button class="ib" data-r="${esc(n)}">🗑️</button></div>`).join(''):''}`);
+s.querySelector('#ok').onclick=()=>{const n=s.querySelector('#nn').value.trim();if(!n)return toast('Digite o nome da despesa.');const e=nomeOk([...U.despesas,n]);if(e)return toast(e);
+U.despesas.push(n);save();$('#dsp').insertAdjacentHTML('beforeend',field(n));$('#sd').hidden=true;s.remove();toast('Despesa adicionada.')};
+s.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const n=b.dataset.r;if(!confirm('Remover a despesa "'+n+'"? Os lançamentos antigos continuam salvos.'))return;U.despesas=U.despesas.filter(x=>x!=n);save();const i=[...document.querySelectorAll('#dsp input')].find(i=>i.dataset.n==n);if(i)i.closest('label').remove();b.closest('.ln').remove();$('#sd').hidden=U.despesas.length>0})};
 $('#lp').onclick=()=>{if(confirm('Apagar tudo que você digitou?'))document.querySelectorAll('#m input').forEach(i=>i.value='')};
 $('#rv').onclick=()=>{let v;try{v=read($('#m'))}catch(e){return toast('Digite apenas números. Exemplo: 1500,00')}
 const sal=v['Salário'],ext=v['Renda extra'];delete v['Salário'];delete v['Renda extra'];
@@ -157,14 +162,25 @@ const sal=v['Salário'],ext=v['Renda extra'];delete v['Salário'];delete v['Rend
 Object.assign(rg,{salario:sal,renda_extra:ext,total_entradas:sal+ext,despesas:v,total_despesas:sum(v),sobra:sal+ext-sum(v)});save();s.remove();toast('Lançamento atualizado!');lista()}}
 
 /* ---------- DASHBOARD ---------- */
+function linha(rs){const a=[...rs].sort((x,y)=>(x.id||'').localeCompare(y.id||''));
+if(a.length<2)return '<p class="mut" style="margin:0">Faça mais de um lançamento para ver o gráfico de linhas.</p>';
+const W=320,H=180,pl=44,pr=10,pt=10,pb=24,E=a.map(x=>x.total_entradas??((x.salario||0)+(x.renda_extra||0))),G=a.map(x=>x.total_despesas||0),S=a.map((x,i)=>x.sobra??E[i]-G[i]);
+const mx=Math.max(...E,...G,...S,1),mn=Math.min(0,...S),X=i=>pl+i*(W-pl-pr)/(a.length-1),Y=v=>pt+(mx-v)/(mx-mn)*(H-pt-pb);
+const pts=A=>A.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ');
+const L=[[E,'var(--blue)','Entradas'],[G,'var(--red)','Gastos'],[S,'var(--green)','Saldo']];
+return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto"><line x1="${pl}" y1="${Y(0)}" x2="${W-pr}" y2="${Y(0)}" style="stroke:var(--bd)"/>
+<text x="${pl-4}" y="${Y(mx)+4}" text-anchor="end" font-size="9" style="fill:var(--gray)">${Math.round(mx)}</text><text x="${pl-4}" y="${Y(mn)+4}" text-anchor="end" font-size="9" style="fill:var(--gray)">${Math.round(mn)}</text>
+${L.map(([A,c])=>`<polyline points="${pts(A)}" style="fill:none;stroke:${c};stroke-width:2"/>${A.map((v,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="2.5" style="fill:${c}"/>`).join('')}`).join('')}
+<text x="${pl}" y="${H-6}" font-size="9" style="fill:var(--gray)">${a[0].data_formatada||''}</text><text x="${W-pr}" y="${H-6}" text-anchor="end" font-size="9" style="fill:var(--gray)">${a[a.length-1].data_formatada||''}</text></svg>
+<div class="sp" style="justify-content:center;gap:14px;font-size:12px">${L.map(([,c,n])=>`<span style="color:${c}">● ${n}</span>`).join('')}</div>`}
 function dash(){
-$('#m').innerHTML=`<div class="sp"><h2>📊 Dashboard</h2><button class="ib" id="mt">🎯 Meta</button></div><select id="fm" style="margin:8px 0 14px">${mesOpts()}</select><div id="dx"></div>`;
+$('#m').innerHTML=`<div class="sp"><h2>📊 Gastos</h2><button class="ib" id="mt">🎯 Meta</button></div><select id="fm" style="margin:8px 0 14px">${mesOpts()}</select><div id="dx"></div>`;
 $('#mt').onclick=()=>{const s=sheet(`<h2>🎯 Meta de economia</h2><p class="mut">Quanto você deseja economizar por mês?</p>${field('Meta mensal',U.meta_economia)}<button class="b p" id="sm">💾 Salvar meta</button>`);
 s.querySelector('#sm').onclick=()=>{try{U.meta_economia=conv(s.querySelector('input').value)}catch(e){return toast('Digite um valor válido.')}save();s.remove();toast('Meta salva!');dash()}};
 const draw=()=>{const mm=$('#fm').value,rs=U.historico.filter(x=>!mm||(x.data||'').slice(0,7)==mm);
 if(!rs.length){$('#dx').innerHTML='<p class="mut" style="text-align:center;padding:60px 0">📭 Não existem lançamentos nesse período.</p>';return}
-let te=0,td=0;const ct={Casa:0,Cartões:0,Educação:0,Comunicação:0,Saúde:0,Compras:0,Outros:0};
-rs.forEach(x=>{te+=x.total_entradas??((x.salario||0)+(x.renda_extra||0));td+=x.total_despesas??sum(x.despesas||{});const c=categorias(x.despesas||{});for(const k in c)ct[k]+=c[k]});
+let te=0,td=0;const ct={};
+rs.forEach(x=>{te+=x.total_entradas??((x.salario||0)+(x.renda_extra||0));td+=x.total_despesas??sum(x.despesas||{});Object.entries(x.despesas||{}).forEach(([k,v])=>ct[k]=(ct[k]||0)+(+v||0))});
 const sd=te-td,pg=pct(td,te),meta=U.meta_economia||0,prog=sd>0&&meta>0?Math.min(sd/meta*100,100):0;
 const st=pg>=100?['r','Você está no déficit.']:pg>=80?['o','⚠️ Atenção aos gastos.']:['g','👍 Dentro de uma faixa saudável.'];
 const vals=[['Recebido',te,'var(--blue)'],['Gasto',td,'var(--red)'],['Restante',Math.max(sd,0),'var(--green)']],mx=Math.max(...vals.map(v=>v[1]),1);
@@ -172,20 +188,22 @@ const last=[...rs].sort((a,b)=>(b.id||'').localeCompare(a.id||''))[0],le=last.to
 $('#dx').innerHTML=`<div class="kpi"><div class="c"><small>💰 Recebido</small><b class="bl">${money(te)}</b></div><div class="c"><small>💸 Gasto</small><b class="r">${money(td)}</b></div><div class="c"><small>💵 Saldo</small><b class="${sd>=0?'g':'r'}">${money(sd)}</b></div></div>
 <p class="${st[0]}" style="font-weight:600;margin:14px 0 8px">Você gastou ${pg.toFixed(1)}% das suas entradas. ${st[1]}</p>
 ${meta>0?`<div class="c"><b>🎯 Meta de economia</b><p class="mut" style="margin:4px 0 8px">Meta: ${money(meta)} · Economizado: ${money(Math.max(sd,0))}</p><div class="pb"><div style="width:${prog}%"></div></div><p class="g" style="margin:6px 0 0;font-weight:600">${prog.toFixed(1)}% da meta</p></div>`:''}
-<h3>📈 Resumo financeiro</h3><div class="c">${vals.map(([n,v,c])=>`<div style="margin:8px 0"><div class="sp"><span>${n}</span><b>${money(v)}</b></div><div class="bar" style="background:${c};width:${v/mx*100}%"></div></div>`).join('')}</div>
-<h3>🏷️ Gastos por categoria</h3>${Object.entries(ct).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="c"><div class="sp"><b>${k}</b><b class="r">${money(v)} (${pct(v,td).toFixed(1)}%)</b></div><div class="pb" style="margin-top:8px"><div style="width:${pct(v,td)}%;background:var(--red)"></div></div></div>`).join('')}
+<h3>📈 Evolução dos lançamentos</h3><div class="c">${linha(rs)}</div>
+<h3>🏷️ Gastos por despesa</h3>${Object.entries(ct).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="c"><div class="sp"><b>${k}</b><b class="r">${money(v)} (${pct(v,td).toFixed(1)}%)</b></div><div class="pb" style="margin-top:8px"><div style="width:${pct(v,td)}%;background:var(--red)"></div></div></div>`).join('')}
 <h3>🕐 Último lançamento</h3><div class="c"><b>📅 ${last.data_formatada||'-'} · ${last.hora||'-'}</b><p class="mut" style="margin:6px 0 0">Entradas: ${money(le)} · Gastos: ${money(lg)} · Saldo: ${money(last.sobra??le-lg)}</p></div>`};
 $('#fm').onchange=draw;draw()}
 
 let unsub=null;
 /* ---------- ADMIN ---------- */
-function adminSheet(){const s=sheet(`<h2>🛠️ Conta de administrador</h2><p class="mut">Modo de teste. Você vê apenas os seus próprios dados, nunca os de outras pessoas.</p><button class="b" id="g1" style="margin-bottom:8px">🧪 Gerar 3 lançamentos de teste</button><button class="b" id="g2">🗑️ Apagar todos os meus lançamentos</button><h3>👥 Pessoas conectadas</h3><div id="pc" class="c"><span class="mut">Carregando…</span></div>`);presenca(s);
-s.querySelector('#g1').onclick=()=>{[[3500,0,{Água:80,Energia:150,Moradia:1200,Compras:400}],[3500,500,{Internet:100,Faculdade:600,'Plano de saúde':250,Compras:300}],[3600,200,{Moradia:1200,TV:90,'Outras despesas':500}]].forEach(([a,b,c],i)=>{addRec(a,b,c);U.historico[U.historico.length-1].id+=i});save();s.remove();toast('Dados de teste criados.');app()};
+function adminSheet(){const s=sheet(`<h2>🛠️ Conta de administrador</h2><p class="mut">Modo de teste. Você vê apenas os seus próprios dados, nunca os de outras pessoas.</p><button class="b" id="g1" style="margin-bottom:8px">🧪 Gerar 6 lançamentos de teste (datas aleatórias)</button><button class="b" id="g2">🗑️ Apagar todos os meus lançamentos</button><h3>👥 Pessoas conectadas</h3><div id="pc" class="c"><span class="mut">Carregando…</span></div>`);presenca(s);
+s.querySelector('#g1').onclick=()=>{const nm=U.despesas.length?U.despesas:['Água','Energia','Moradia','Compras'],R=(a,b)=>Math.floor(a+Math.random()*(b-a+1));
+for(let i=0;i<6;i++){const d=new Date();d.setDate(d.getDate()-R(0,180));d.setHours(R(7,22),R(0,59),R(0,59),R(0,999));const des={};nm.forEach(x=>des[x]=R(30,900));addRec(R(2500,5000),R(0,1)?R(100,800):0,des,d)}
+save();s.remove();toast('6 lançamentos de teste criados.');app()};
 s.querySelector('#g2').onclick=()=>{if(confirm('Apagar todos os seus lançamentos?')){U.historico=[];save();s.remove();toast('Lançamentos apagados.');app()}}}
 
 /* ---------- COMPRAS DA FAMÍLIA ---------- */
 const FBC=window.FB||{};const fbOn=()=>!!(FBC.projectId&&FBC.apiKey&&!FBC.apiKey.startsWith('COLE'));
-const fbF=async(p,o={},q='')=>{const r=await fetch(`https://firestore.googleapis.com/v1/projects/${FBC.projectId}/databases/(default)/documents/${p}?key=${FBC.apiKey}${q}`,{...o,headers:o.body?{'Content-Type':'application/json'}:{}});if(r.status==404)return null;if(!r.ok)throw r.status;return o.method=='DELETE'?{}:r.json()};
+const fbF=async(p,o={},q='')=>{const r=await fetch(`https://firestore.googleapis.com/v1/projects/${FBC.projectId}/databases/(default)/documents/${p}?key=${FBC.apiKey}${q}`,{...o,headers:o.body?{'Content-Type':'application/json'}:{}});if(r.status==404){if(o.body||o.method=='DELETE')throw 404;return null}if(!r.ok)throw r.status;return o.method=='DELETE'?{}:r.json()};
 const fbDoc=o=>({fields:Object.fromEntries(Object.entries(o).map(([k,v])=>[k,typeof v=='string'?{stringValue:v}:k=='ts'?{integerValue:String(v)}:{doubleValue:v}]))});
 const fbVal=f=>{const o={};for(const k in f){const x=f[k];o[k]=x.stringValue!=null?x.stringValue:x.integerValue!=null?+x.integerValue:+x.doubleValue}return o};
 async function adminClaim(u){const k=u.toLowerCase().replace(/[^a-z0-9]/g,'_');if(!fbOn())return nAdm()<4;try{const l=await fbF('admins',{},'&pageSize=10'),ids=((l&&l.documents)||[]).map(d=>d.name.split('/').pop());if(ids.includes(k))return true;if(ids.length>=4)return false;await fbF('admins',{method:'POST',body:JSON.stringify(fbDoc({nome:u}))},'&documentId='+k);return true}catch(e){return nAdm()<4}}
@@ -201,18 +219,18 @@ const iv=setInterval(run,10000);run()}
 async function compras(){
 U.familias=U.familias||[];const fs=U.familias,fa=fs.find(f=>f.ativa)||fs[0];
 $('#m').innerHTML=`<h2>🛒 Compras da família</h2><p class="mut">Registre cada compra na hora. Todos da família veem em poucos segundos.</p>${fs.length?`<select id="fs">${fs.map(f=>`<option value="${esc(f.cod)}" ${f===fa?'selected':''}>${esc(f.nome)} · ${esc(f.cod)}</option>`).join('')}</select>`:''}<div class="row" style="margin:10px 0"><button class="b" id="fn">🔑 Gerar código</button><button class="b" id="fj">Entrar com código</button></div><div id="cp"></div>`;
-const cp=$('#cp');if(!fbOn()){cp.innerHTML='<p class="mut">Falta ligar o app ao Firebase. Veja o LEIAME.txt.</p>';return}
+const cp=$('#cp');if(!fbOn()){cp.innerHTML='<p class="mut">Falta ligar o app ao Firebase. Coloque o projectId e o apiKey no arquivo www/firebase-config.js.</p>';$('#fn').onclick=$('#fj').onclick=()=>toast('Falta ligar o app ao Firebase (arquivo firebase-config.js).');return}
 if($('#fs'))$('#fs').onchange=e=>{fs.forEach(f=>f.ativa=f.cod==e.target.value);save();compras()};
 $('#fn').onclick=()=>{const s=sheet(`<h2>Criar família</h2><input id="nf" placeholder="Nome da família"><button class="b p" id="ok" style="margin-top:10px">Criar</button>`);
 s.querySelector('#ok').onclick=async()=>{const n=s.querySelector('#nf').value.trim();if(!n)return toast('Dê um nome à família.');
 const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<6;i++)c+=A[Math.floor(Math.random()*A.length)];
-try{await fbF('familias',{method:'POST',body:JSON.stringify(fbDoc({nome:n,criador:UN}))},'&documentId='+c)}catch(e){return toast('Falha ao criar. Verifique a internet.')}
+try{await fbF('familias',{method:'POST',body:JSON.stringify(fbDoc({nome:n,criador:UN}))},'&documentId='+c)}catch(e){return toast('Falha ao criar (erro '+e+'). Confira o Firebase.')}
 fs.forEach(f=>f.ativa=false);fs.push({cod:c,nome:n,ativa:true});save();
 s.querySelector('.sh').innerHTML=`<h2>✅ Família criada</h2><p class="mut">Passe este código para sua família entrar:</p><div class="c" style="text-align:center;font-size:32px;font-weight:700;letter-spacing:4px">${c}</div><button class="b p" id="fim">Entendi</button>`;s.querySelector('#fim').onclick=()=>{s.remove();compras()}}};
 $('#fj').onclick=()=>{const s=sheet(`<h2>Entrar em uma família</h2><p class="mut">Peça o código de 6 caracteres a quem criou.</p><input id="jc" placeholder="Código" autocapitalize="characters"><button class="b p" id="ok" style="margin-top:10px">Entrar</button>`);
 s.querySelector('#ok').onclick=async()=>{const c=s.querySelector('#jc').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))return toast('Digite o código de 6 caracteres.');
 try{const d=await fbF('familias/'+c);if(!d)return toast('Código não encontrado.');const n=fbVal(d.fields).nome||c;
-if(!fs.some(f=>f.cod==c))fs.push({cod:c,nome:n});fs.forEach(f=>f.ativa=f.cod==c);save();s.remove();compras()}catch(e){toast('Falha ao entrar. Verifique a internet.')}}};
+if(!fs.some(f=>f.cod==c))fs.push({cod:c,nome:n});fs.forEach(f=>f.ativa=f.cod==c);save();s.remove();compras()}catch(e){toast('Falha ao entrar (erro '+e+'). Confira o Firebase.')}}};
 if(!fa){cp.innerHTML='<p class="mut" style="text-align:center;padding:30px 0">Gere um código ou entre com o código de alguém para começar.</p>';return}
 const base='familias/'+fa.cod+'/compras';
 cp.innerHTML=`<div class="c"><b>Nova compra</b><input id="ci" placeholder="O que comprou?" style="margin:8px 0"><div class="row"><input id="cv" inputmode="decimal" placeholder="Valor 0,00"><select id="cc">${['Mercado','Alimentação','Transporte','Casa','Lazer','Saúde','Outros'].map(x=>`<option>${x}</option>`).join('')}</select></div><button class="b p" id="cb" style="margin-top:8px">➕ Registrar agora</button></div><div id="cr"></div>`;
@@ -228,7 +246,7 @@ load();const iv=setInterval(load,5000);unsub=()=>clearInterval(iv)}
 
 function backup(){const s=sheet(`<h2>💾 Backup dos dados</h2><p class="mut">Baixe seus dados em um arquivo .json ou importe um arquivo salvo.</p><button class="b p" id="bx" style="margin-bottom:8px">⬇️ Baixar meus dados (.json)</button><label class="b" style="display:block;text-align:center">⬆️ Importar arquivo .json<input id="bi" type="file" accept=".json,application/json" hidden></label>`);
 s.querySelector('#bx').onclick=async()=>{const{senha,admin,...r}=U;try{const j=JSON.stringify({usuarios:{[UN]:r}},null,2),P=Capacitor.Plugins,f='backup_'+UN+'.json';await P.Filesystem.writeFile({path:f,data:j,directory:'DOCUMENTS',encoding:'utf8'});const q=await P.Filesystem.getUri({path:f,directory:'DOCUMENTS'});await P.Share.share({title:'Meus dados',url:q.uri});s.remove()}catch(e){toast('Não foi possível baixar neste aparelho.')}};
-s.querySelector('#bi').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const j=JSON.parse(rd.result);let n=0;for(const[k,v]of Object.entries(j.usuarios||{})){if(D.usuarios[k]){const a=D.usuarios[k],ids=new Set(a.historico.map(x=>x.id));(v.historico||[]).forEach(x=>{if(!ids.has(x.id)){a.historico.push(x);n++}})}else if(v.senha){D.usuarios[k]={historico:[],cartoes:[],meta_economia:0,familias:[],...v,admin:false};n++}}save();s.remove();toast(n+' item(ns) importado(s).');app()}catch(x){toast('Arquivo inválido.')}};rd.readAsText(f)}}
+s.querySelector('#bi').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const j=JSON.parse(rd.result);let n=0;for(const[k,v]of Object.entries(j.usuarios||{})){if(D.usuarios[k]){const a=D.usuarios[k],ids=new Set(a.historico.map(x=>x.id));(v.historico||[]).forEach(x=>{if(!ids.has(x.id)){a.historico.push(x);n++}})}else if(v.senha){D.usuarios[k]={historico:[],cartoes:[],despesas:[],meta_economia:0,familias:[],...v,admin:false};n++}}save();s.remove();toast(n+' item(ns) importado(s).');app()}catch(x){toast('Arquivo inválido.')}};rd.readAsText(f)}}
 {let s0=null;try{s0=localStorage.getItem('cf_sess')}catch(e){}if(s0&&D.usuarios[s0]){UN=s0;U=D.usuarios[s0];tab='lancar';app()}else login()}
 </script>
 </body>
