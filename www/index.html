@@ -103,12 +103,12 @@ if(n.some(x=>!x))return toast('Preencha ou remova os cartões em branco.');if(ne
 U.cartoes=n;save();tab='lancar';app()}}
 
 /* ---------- APP ---------- */
-function app(){if(unsub){unsub();unsub=null}tema();try{localStorage.setItem('cf_sess',UN)}catch(e){}
+function app(){if(unsub){unsub();unsub=null}tema();try{localStorage.setItem('cf_sess',UN)}catch(e){}startBeat();
 const T={lancar:'Novo lançamento',lista:'Lançamentos',dash:'Dashboard'};
 $('#app').innerHTML=`<header><h1>Olá, ${esc(UN)} 👋</h1>${U.admin?'<button class="ib" id="ad">🛠️</button>':''}<button class="ib" id="bk">💾</button><button class="ib" id="th">${U.tema_escuro?'☀️':'🌙'}</button><button class="ib" id="so">Sair</button></header><main id="m"></main>
 <nav>${[['lancar','➕','Lançar'],['lista','📋','Lançamentos'],['dash','📊','Dashboard'],['compras','🛒','Compras']].map(([k,i,t])=>`<button data-t="${k}" class="${tab==k?'on':''}"><i>${i}</i>${t}</button>`).join('')}</nav>`;
 $('#th').onclick=()=>{U.tema_escuro=!U.tema_escuro;save();tema();$('#th').textContent=U.tema_escuro?'☀️':'🌙'};
-$('#so').onclick=()=>{try{localStorage.removeItem('cf_sess')}catch(e){}login()};$('#bk').onclick=backup;if(U.admin)$('#ad').onclick=adminSheet;
+$('#so').onclick=()=>{stopBeat();try{localStorage.removeItem('cf_sess')}catch(e){}login()};$('#bk').onclick=backup;if(U.admin)$('#ad').onclick=adminSheet;
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;app();window.scrollTo(0,0)});
 ({lancar,lista,dash,compras})[tab]()}
 
@@ -179,7 +179,7 @@ $('#fm').onchange=draw;draw()}
 
 let unsub=null;
 /* ---------- ADMIN ---------- */
-function adminSheet(){const s=sheet(`<h2>🛠️ Conta de administrador</h2><p class="mut">Modo de teste. Você vê apenas os seus próprios dados, nunca os de outras pessoas.</p><button class="b" id="g1" style="margin-bottom:8px">🧪 Gerar 3 lançamentos de teste</button><button class="b" id="g2">🗑️ Apagar todos os meus lançamentos</button>`);
+function adminSheet(){const s=sheet(`<h2>🛠️ Conta de administrador</h2><p class="mut">Modo de teste. Você vê apenas os seus próprios dados, nunca os de outras pessoas.</p><button class="b" id="g1" style="margin-bottom:8px">🧪 Gerar 3 lançamentos de teste</button><button class="b" id="g2">🗑️ Apagar todos os meus lançamentos</button><h3>👥 Pessoas conectadas</h3><div id="pc" class="c"><span class="mut">Carregando…</span></div>`);presenca(s);
 s.querySelector('#g1').onclick=()=>{[[3500,0,{Água:80,Energia:150,Moradia:1200,Compras:400}],[3500,500,{Internet:100,Faculdade:600,'Plano de saúde':250,Compras:300}],[3600,200,{Moradia:1200,TV:90,'Outras despesas':500}]].forEach(([a,b,c],i)=>{addRec(a,b,c);U.historico[U.historico.length-1].id+=i});save();s.remove();toast('Dados de teste criados.');app()};
 s.querySelector('#g2').onclick=()=>{if(confirm('Apagar todos os seus lançamentos?')){U.historico=[];save();s.remove();toast('Lançamentos apagados.');app()}}}
 
@@ -189,6 +189,15 @@ const fbF=async(p,o={},q='')=>{const r=await fetch(`https://firestore.googleapis
 const fbDoc=o=>({fields:Object.fromEntries(Object.entries(o).map(([k,v])=>[k,typeof v=='string'?{stringValue:v}:k=='ts'?{integerValue:String(v)}:{doubleValue:v}]))});
 const fbVal=f=>{const o={};for(const k in f){const x=f[k];o[k]=x.stringValue!=null?x.stringValue:x.integerValue!=null?+x.integerValue:+x.doubleValue}return o};
 async function adminClaim(u){const k=u.toLowerCase().replace(/[^a-z0-9]/g,'_');if(!fbOn())return nAdm()<4;try{const l=await fbF('admins',{},'&pageSize=10'),ids=((l&&l.documents)||[]).map(d=>d.name.split('/').pop());if(ids.includes(k))return true;if(ids.length>=4)return false;await fbF('admins',{method:'POST',body:JSON.stringify(fbDoc({nome:u}))},'&documentId='+k);return true}catch(e){return nAdm()<4}}
+let beatIv=null;const pKey=()=>UN.toLowerCase().replace(/[^a-z0-9]/g,'_');
+const beat=async()=>{if(!fbOn()||!UN)return;try{await fbF('presenca/'+pKey(),{method:'PATCH',body:JSON.stringify(fbDoc({nome:UN,ts:Date.now(),admin:U&&U.admin?'sim':'nao'}))})}catch(e){}};
+function startBeat(){if(beatIv||!fbOn())return;beat();beatIv=setInterval(beat,60000)}
+function stopBeat(){if(beatIv){clearInterval(beatIv);beatIv=null}if(fbOn()&&UN)fbF('presenca/'+pKey(),{method:'DELETE'}).catch(()=>{})}
+function presenca(s){const el=s.querySelector('#pc');const run=async()=>{if(!document.body.contains(s)){clearInterval(iv);return}
+if(!fbOn()){el.innerHTML='<span class="mut">Firebase não configurado.</span>';return}
+try{const l=await fbF('presenca',{},'&pageSize=100'),now=Date.now(),on=((l&&l.documents)||[]).map(d=>fbVal(d.fields)).filter(x=>now-x.ts<180000);
+el.innerHTML=`<b>${on.length} pessoa(s) conectada(s)</b>`+on.map(x=>`<div class="ln"><span>${esc(x.nome)}${x.admin=='sim'?' 🛠️':''}</span><span class="g">online</span></div>`).join('')}catch(e){el.innerHTML='<span class="mut">Sem conexão.</span>'}};
+const iv=setInterval(run,10000);run()}
 async function compras(){
 U.familias=U.familias||[];const fs=U.familias,fa=fs.find(f=>f.ativa)||fs[0];
 $('#m').innerHTML=`<h2>🛒 Compras da família</h2><p class="mut">Registre cada compra na hora. Todos da família veem em poucos segundos.</p>${fs.length?`<select id="fs">${fs.map(f=>`<option value="${esc(f.cod)}" ${f===fa?'selected':''}>${esc(f.nome)} · ${esc(f.cod)}</option>`).join('')}</select>`:''}<div class="row" style="margin:10px 0"><button class="b" id="fn">🔑 Gerar código</button><button class="b" id="fj">Entrar com código</button></div><div id="cp"></div>`;
