@@ -104,12 +104,12 @@ if(n.some(x=>!x))return toast('Preencha ou remova as despesas em branco.');const
 U.despesas=n;save();tab='lancar';app()}}
 
 /* ---------- APP ---------- */
-function app(){if(unsub){unsub();unsub=null}tema();try{localStorage.setItem('cf_sess',UN)}catch(e){}startBeat();
+function app(){if(unsub){unsub();unsub=null}tema();try{localStorage.setItem('cf_sess',UN)}catch(e){}startBeat();p2start();
 const T={lancar:'Novo lançamento',lista:'Lançamentos',dash:'Dashboard'};
 $('#app').innerHTML=`<header><h1>Olá, ${esc(UN)} 👋</h1>${U.admin?'<button class="ib" id="ad">🛠️</button>':''}<button class="ib" id="bk">💾</button><button class="ib" id="th">${U.tema_escuro?'☀️':'🌙'}</button><button class="ib" id="so">Sair</button></header><main id="m"></main>
 <nav>${[['lancar','➕','Lançar'],['lista','📋','Lançamentos'],['dash','📊','Gastos'],['compras','🛒','Compras']].map(([k,i,t])=>`<button data-t="${k}" class="${tab==k?'on':''}"><i>${i}</i>${t}</button>`).join('')}</nav>`;
 $('#th').onclick=()=>{U.tema_escuro=!U.tema_escuro;save();tema();$('#th').textContent=U.tema_escuro?'☀️':'🌙'};
-$('#so').onclick=()=>{stopBeat();try{localStorage.removeItem('cf_sess')}catch(e){}login()};$('#bk').onclick=backup;if(U.admin)$('#ad').onclick=adminSheet;
+$('#so').onclick=()=>{stopBeat();p2stop();try{localStorage.removeItem('cf_sess')}catch(e){}login()};$('#bk').onclick=backup;if(U.admin)$('#ad').onclick=adminSheet;
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;app();window.scrollTo(0,0)});
 ({lancar,lista,dash,compras})[tab]()}
 
@@ -216,10 +216,59 @@ if(!fbOn()){el.innerHTML='<span class="mut">Firebase não configurado.</span>';r
 try{const l=await fbF('presenca',{},'&pageSize=100'),now=Date.now(),on=((l&&l.documents)||[]).map(d=>fbVal(d.fields)).filter(x=>now-x.ts<180000);
 el.innerHTML=`<b>${on.length} pessoa(s) conectada(s)</b>`+on.map(x=>`<div class="ln"><span>${esc(x.nome)}${x.admin=='sim'?' 🛠️':''}</span><span class="g">online</span></div>`).join('')}catch(e){el.innerHTML='<span class="mut">Sem conexão.</span>'}};
 const iv=setInterval(run,10000);run()}
+/* ---------- MODO SEM SERVIDOR (P2P, experimental) ---------- */
+let P2=null,P2c={},P2ui=null,P2fam=null;
+const famAtiva=()=>(U.familias||[]).find(f=>f.ativa)||(U.familias||[])[0];
+const p2lib=()=>new Promise(r=>{if(window.Peer)return r(true);const t=document.createElement('script');t.src='https://unpkg.com/peerjs@1.5.3/dist/peerjs.min.js';t.onload=()=>r(true);t.onerror=()=>r(false);document.head.appendChild(t)});
+function p2merge(fa,list,dels){fa.compras=fa.compras||[];fa.apagadas=fa.apagadas||[];let ch=false;
+(dels||[]).forEach(id=>{if(!fa.apagadas.includes(id)){fa.apagadas.push(id);ch=true}});
+(list||[]).forEach(c=>{if(c&&c.id&&!fa.apagadas.includes(c.id)&&!fa.compras.some(x=>x.id==c.id)){fa.compras.push(c);ch=true}});
+const n=fa.compras.length;fa.compras=fa.compras.filter(c=>!fa.apagadas.includes(c.id));if(fa.compras.length!=n)ch=true;
+if(ch){save();if(P2ui)P2ui()}}
+function p2send(m){Object.values(P2c).forEach(c=>{try{if(c.open)c.send(m)}catch(e){}})}
+function p2hook(c,fa){
+c.on('open',()=>{P2c[c.peer]=c;c.send({t:'hi',nome:UN});c.send({t:'sync',nome:fa.nome,compras:fa.compras||[],apagadas:fa.apagadas||[]});if(P2ui)P2ui()});
+c.on('data',m=>{if(!m)return;if(m.t=='hi'){c.nome=String(m.nome||'?');if(P2ui)P2ui()}
+else if(m.t=='sync'){if(m.nome&&fa.nome==fa.cod){fa.nome=String(m.nome);save()}p2merge(fa,m.compras,m.apagadas)}
+else if(m.t=='add')p2merge(fa,[m.c],[]);else if(m.t=='del')p2merge(fa,[],[m.id])});
+c.on('close',()=>{delete P2c[c.peer];if(P2ui)P2ui()});c.on('error',()=>{delete P2c[c.peer]})}
+function p2dial(fa){if(!P2||!P2.slot)return;P2.dial=P2.dial||{};for(let i=1;i<=6;i++){const id='cf2-'+fa.cod+'-'+i;if(i==P2.slot||P2c[id])continue;if(P2.dial[id]&&Date.now()-P2.dial[id]<19000)continue;P2.dial[id]=Date.now();try{p2hook(P2.connect(id,{reliable:true}),fa)}catch(e){}}}
+async function p2start(){const fa=famAtiva();if(fbOn()||!fa||!UN)return;if(P2&&P2fam==fa.cod)return;p2stop();if(!await p2lib())return;P2fam=fa.cod;let slot=1;
+const go=()=>{const p=new Peer('cf2-'+fa.cod+'-'+slot);P2=p;
+p.on('open',()=>{p.slot=slot;p2dial(fa);p.iv=setInterval(()=>p2dial(fa),20000);if(P2ui)P2ui()});
+p.on('connection',c=>p2hook(c,fa));
+p.on('error',e=>{if(e.type=='unavailable-id'){p.destroy();if(slot<6){slot++;go()}else{P2=null;P2fam=null}}})};go()}
+function p2stop(){if(P2){clearInterval(P2.iv);try{P2.destroy()}catch(e){}}P2=null;P2c={};P2fam=null}
+function comprasP2P(fs,fa,cp){
+if($('#fs'))$('#fs').onchange=e=>{fs.forEach(f=>f.ativa=f.cod==e.target.value);save();compras()};
+$('#fn').onclick=()=>{const s=sheet(`<h2>Criar família</h2><input id="nf" placeholder="Nome da família"><button class="b p" id="ok" style="margin-top:10px">Criar</button>`);
+s.querySelector('#ok').onclick=()=>{const n=s.querySelector('#nf').value.trim();if(!n)return toast('Dê um nome à família.');
+const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<6;i++)c+=A[Math.floor(Math.random()*A.length)];
+fs.forEach(f=>f.ativa=false);fs.push({cod:c,nome:n,ativa:true,compras:[],apagadas:[]});save();
+s.querySelector('.sh').innerHTML=`<h2>✅ Família criada</h2><p class="mut">Passe este código para sua família entrar:</p><div class="c" style="text-align:center;font-size:32px;font-weight:700;letter-spacing:4px">${c}</div><button class="b p" id="fim">Entendi</button>`;s.querySelector('#fim').onclick=()=>{s.remove();compras()}}};
+$('#fj').onclick=()=>{const s=sheet(`<h2>Entrar em uma família</h2><p class="mut">Peça o código de 6 caracteres a quem criou.</p><input id="jc" placeholder="Código" autocapitalize="characters"><button class="b p" id="ok" style="margin-top:10px">Entrar</button>`);
+s.querySelector('#ok').onclick=()=>{const c=s.querySelector('#jc').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))return toast('Digite o código de 6 caracteres.');
+if(!fs.some(f=>f.cod==c))fs.push({cod:c,nome:c,compras:[],apagadas:[]});fs.forEach(f=>f.ativa=f.cod==c);save();s.remove();compras()}};
+if(!fa){cp.innerHTML='<p class="mut" style="text-align:center;padding:30px 0">Gere um código ou entre com o código de alguém para começar.</p>';return}
+p2start();
+cp.innerHTML=`<p class="mut" id="pst"></p><div class="c"><b>Nova compra</b><input id="ci" placeholder="O que comprou?" style="margin:8px 0"><div class="row"><input id="cv" inputmode="decimal" placeholder="Valor 0,00"><select id="cc">${['Mercado','Alimentação','Transporte','Casa','Lazer','Saúde','Outros'].map(x=>`<option>${x}</option>`).join('')}</select></div><button class="b p" id="cb" style="margin-top:8px">➕ Registrar agora</button></div><div id="cr"></div>`;
+const n0=new Date(),mc=n0.getFullYear()+'-'+String(n0.getMonth()+1).padStart(2,'0');
+const draw=()=>{if(!P2)p2start();const r=$('#cr');if(!r)return;
+const ds=[...(fa.compras||[])].sort((a,b)=>b.ts-a.ts),tm=ds.filter(x=>x.mes==mc),pp={};let tot=0;tm.forEach(x=>{const v=+x.valor||0;tot+=v;pp[x.quem]=(pp[x.quem]||0)+v});
+const on=Object.values(P2c).map(c=>c.nome||'?');
+$('#pst').innerHTML=P2&&P2.slot?`🟢 Conectado (sem servidor, experimental). Online agora: ${on.length?on.map(esc).join(', '):'só você'}`:'🟡 Conectando à rede… (precisa de internet)';
+r.innerHTML=`<div class="c"><div class="sp"><b>Total de ${fmtMes(mc)}</b><b class="r">${money(tot)}</b></div>${Object.entries(pp).map(([q,v])=>`<div class="ln"><span>${esc(q)}</span><b>${money(v)}</b></div>`).join('')}</div>`+(ds.length?ds.map(x=>`<div class="c sp"><div><b>${esc(x.item)}</b><div class="mut" style="margin:0">${esc(x.quem)} · ${esc(x.cat)} · ${new Date(x.ts).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</div></div><div style="text-align:right"><b class="r">${money(x.valor)}</b>${x.quem==UN?`<br><button class="ib" data-x="${esc(x.id)}">🗑️</button>`:''}</div></div>`).join(''):'<p class="mut" style="text-align:center;padding:30px 0">🛒 Nenhuma compra ainda.</p>');
+r.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{if(confirm('Excluir esta compra?')){const id=b.dataset.x;p2merge(fa,[],[id]);p2send({t:'del',id})}})};
+P2ui=draw;const iv=setInterval(draw,5000);unsub=()=>{clearInterval(iv);P2ui=null};
+$('#cb').onclick=()=>{const it=$('#ci').value.trim();let v;try{v=conv($('#cv').value)}catch(e){return toast('Valor inválido. Exemplo: 25,90')}
+if(!it||v<=0)return toast('Informe o item e um valor maior que zero.');
+const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),quem:UN,item:it,valor:v,cat:$('#cc').value,ts:Date.now(),mes:mc};
+p2merge(fa,[c],[]);p2send({t:'add',c});$('#ci').value='';$('#cv').value='';toast('Compra registrada!')};
+draw()}
 async function compras(){
 U.familias=U.familias||[];const fs=U.familias,fa=fs.find(f=>f.ativa)||fs[0];
 $('#m').innerHTML=`<h2>🛒 Compras da família</h2><p class="mut">Registre cada compra na hora. Todos da família veem em poucos segundos.</p>${fs.length?`<select id="fs">${fs.map(f=>`<option value="${esc(f.cod)}" ${f===fa?'selected':''}>${esc(f.nome)} · ${esc(f.cod)}</option>`).join('')}</select>`:''}<div class="row" style="margin:10px 0"><button class="b" id="fn">🔑 Gerar código</button><button class="b" id="fj">Entrar com código</button></div><div id="cp"></div>`;
-const cp=$('#cp');if(!fbOn()){cp.innerHTML='<p class="mut">Falta ligar o app ao Firebase. Coloque o projectId e o apiKey no arquivo www/firebase-config.js.</p>';$('#fn').onclick=$('#fj').onclick=()=>toast('Falta ligar o app ao Firebase (arquivo firebase-config.js).');return}
+const cp=$('#cp');if(!fbOn()){comprasP2P(fs,fa,cp);return}
 if($('#fs'))$('#fs').onchange=e=>{fs.forEach(f=>f.ativa=f.cod==e.target.value);save();compras()};
 $('#fn').onclick=()=>{const s=sheet(`<h2>Criar família</h2><input id="nf" placeholder="Nome da família"><button class="b p" id="ok" style="margin-top:10px">Criar</button>`);
 s.querySelector('#ok').onclick=async()=>{const n=s.querySelector('#nf').value.trim();if(!n)return toast('Dê um nome à família.');
@@ -242,7 +291,7 @@ const load=async()=>{try{const l=await fbF(base,{},'&pageSize=100&orderBy='+enco
 $('#cb').onclick=async()=>{const it=$('#ci').value.trim();let v;try{v=conv($('#cv').value)}catch(e){return toast('Valor inválido. Exemplo: 25,90')}
 if(!it||v<=0)return toast('Informe o item e um valor maior que zero.');
 try{await fbF(base,{method:'POST',body:JSON.stringify(fbDoc({quem:UN,item:it,valor:v,cat:$('#cc').value,ts:Date.now(),mes:mc}))});$('#ci').value='';$('#cv').value='';toast('Compra registrada!');load()}catch(e){toast('Não foi possível registrar.')}};
-load();const iv=setInterval(load,5000);unsub=()=>clearInterval(iv)}
+load();const iv=setInterval(load,30000);unsub=()=>clearInterval(iv)}
 
 function backup(){const s=sheet(`<h2>💾 Backup dos dados</h2><p class="mut">Baixe seus dados em um arquivo .json ou importe um arquivo salvo.</p><button class="b p" id="bx" style="margin-bottom:8px">⬇️ Baixar meus dados (.json)</button><label class="b" style="display:block;text-align:center">⬆️ Importar arquivo .json<input id="bi" type="file" accept=".json,application/json" hidden></label>`);
 s.querySelector('#bx').onclick=async()=>{const{senha,admin,...r}=U;try{const j=JSON.stringify({usuarios:{[UN]:r}},null,2),P=Capacitor.Plugins,f='backup_'+UN+'.json';await P.Filesystem.writeFile({path:f,data:j,directory:'DOCUMENTS',encoding:'utf8'});const q=await P.Filesystem.getUri({path:f,directory:'DOCUMENTS'});await P.Share.share({title:'Meus dados',url:q.uri});s.remove()}catch(e){toast('Não foi possível baixar neste aparelho.')}};
